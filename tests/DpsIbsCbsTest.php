@@ -235,6 +235,27 @@ $test('eventos exigem dados obrigatórios e geram e105102', function () use ($dp
     $assert(strlen($dom->documentElement->firstChild->getAttribute('Id')) === 59);
 });
 
+$test('evento NT-009 aceita chave alfanumérica e usa a versão 1.02', function () use ($assert): void {
+    $event = (object) [
+        'infPedReg' => (object) [
+            'tpAmb' => '2', 'verAplic' => 'TESTE_1.0',
+            'dhEvento' => '2026-12-07T18:00:00-03:00',
+            'CNPJAutor' => '12345678000199', 'chNFSe' => '330455722225334320001090000000000004261200001WJ2X5',
+            'e101101' => (object) [
+                'xDesc' => 'Cancelamento de NFS-e', 'cMotivo' => '1', 'xMotivo' => 'Teste de cancelamento',
+            ],
+        ],
+    ];
+    $dom = new DOMDocument();
+    $assert($dom->loadXML((new Dps($event, IbsCbsLayout::NT009_V104))->renderEvento(), LIBXML_NONET));
+    $assert($dom->documentElement->getAttribute('versao') === '1.02');
+    $assert($dom->getElementsByTagName('chNFSe')->item(0)->textContent === '330455722225334320001090000000000004261200001WJ2X5');
+
+    $event->infPedReg->chNFSe = str_repeat('1', 49) . 'x';
+    try { (new Dps($event, IbsCbsLayout::NT009_V104))->renderEvento(); } catch (InvalidArgumentException) { return; }
+    throw new RuntimeException('chave com caractere inválido foi aceita');
+});
+
 $test('exigSusp rejeita campos obrigatórios ausentes ou inválidos', function () use ($dpsBase, $xpathFor): void {
     foreach ([
         (object) ['tpSusp' => '1'],

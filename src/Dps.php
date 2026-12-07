@@ -65,7 +65,7 @@ class Dps implements DpsInterface
         if (!empty($dps)) {
             $this->std = $this->propertiesToLower($dps);
             if (empty($this->std->version)) {
-                $this->std->version = '1.01';
+                $this->std->version = IbsCbsLayout::VERSIONS[$this->layoutProfile];
             }
         }
     }
@@ -1433,8 +1433,8 @@ class Dps implements DpsInterface
         if ((isset($inf->cnpjautor) ? 1 : 0) + (isset($inf->cpfautor) ? 1 : 0) !== 1) {
             throw new \InvalidArgumentException('Informe exatamente CNPJAutor ou CPFAutor.');
         }
-        if (!preg_match('/^[0-9]{50}$/', (string) $inf->chnfse)) {
-            throw new \InvalidArgumentException('chNFSe deve conter exatamente 50 dígitos.');
+        if (!self::isAccessKey((string) $inf->chnfse)) {
+            throw new \InvalidArgumentException('chNFSe deve conter exatamente 50 caracteres alfanuméricos.');
         }
         if (!isset($inf->e101101) && !isset($inf->e105102)) {
             throw new \InvalidArgumentException('Evento não suportado ou não informado.');
@@ -1528,8 +1528,10 @@ class Dps implements DpsInterface
             if ((string) $event->xdesc !== 'Cancelamento de NFS-e por Substituição') {
                 throw new \InvalidArgumentException('e105102.xDesc possui valor inválido.');
             }
-            if (!preg_match('/^[0-9]{50}$/', (string) $event->chsubstituta)) {
-                throw new \InvalidArgumentException('e105102.chSubstituta deve conter exatamente 50 dígitos.');
+            if (!self::isAccessKey((string) $event->chsubstituta)) {
+                throw new \InvalidArgumentException(
+                    'e105102.chSubstituta deve conter exatamente 50 caracteres alfanuméricos.'
+                );
             }
             $e105102_inner = $this->dom->createElement('e105102');
             $infpedreg_inner->appendChild($e105102_inner);
@@ -1597,6 +1599,15 @@ class Dps implements DpsInterface
     public function getErrors(): array
     {
         return $this->dom->errors;
+    }
+
+    /**
+     * A partir da release 3 da NT-009 o código aleatório da chave tem 4 caracteres alfanuméricos, e o CNPJ
+     * alfanumérico também entra na chave.
+     */
+    private static function isAccessKey(string $key): bool
+    {
+        return preg_match('/^[0-9A-Z]{50}$/D', $key) === 1;
     }
 
     /**

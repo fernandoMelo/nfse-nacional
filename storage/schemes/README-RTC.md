@@ -78,6 +78,20 @@ Diferenças em relação ao perfil atual que o perfil NT-009 aplica:
   (a grafia `vAjuteAplic` do Anexo VI v1.04.00 continua aceita na entrada) e
   `vAjusteBCIBSCBSComExt`.
 
+### Versão 1.02 (release 3 da NT-009, 07/12/2026)
+
+Em 07/12/2026 a Sefin da Produção Restrita (`SefinNacional_1.8.0`) passou a
+recusar `versao="1.01"` com `E1235` (pattern de `TVerNFSe`). O perfil NT-009
+monta a DPS e o pedido de evento com `versao="1.02"` (`IbsCbsLayout::VERSIONS`);
+o perfil atual continua em `1.01`. Até o portal publicar o XSD 1.02, o único
+ajuste local no pacote de 24/11/2026 é o pattern de `TVerNFSe` em
+`producao-restrita-20261124/tiposSimples_v1.01.xsd`, que passa a aceitar `1.02`.
+A DPS com essa versão foi autorizada na Produção Restrita em 07/12/2026.
+
+A release 3 também muda a chave da NFS-e: o código aleatório passa a ter 4
+caracteres alfanuméricos (ex.: `...00001WJ2X5`). `chNFSe` e `chSubstituta` dos
+eventos aceitam 50 caracteres `[0-9A-Z]`.
+
 Campos do Anexo VI v1.04 que não constam no XSD de 24/11/2026 (`tpNFSeCredito`,
 `tpNFSeDebito`, `indZFMALC`, `indDoacao`, `gPgtoVinc`, `gIBSCBSAjuste`,
 `gEstornoCred`, `gPagAntecipado`) continuam sendo montados, mas são apontados

@@ -18,6 +18,15 @@ final class IbsCbsLayout
         self::NT009_V104 => 'producao-restrita-20261124/DPS_v1.01.xsd',
     ];
 
+    /**
+     * Versão do leiaute (atributo versao da DPS e do pedido de evento). A release 3 da NT-009 (07/12/2026) trouxe a
+     * versão 1.02, recusada pela Sefin com 1.01 na Produção Restrita; o NT-004 continua na 1.01.
+     */
+    public const VERSIONS = [
+        self::CURRENT => '1.01',
+        self::NT009_V104 => '1.02',
+    ];
+
     public static function assertSupported(string $profile): void
     {
         if (!in_array($profile, [self::CURRENT, self::NT009_V104], true)) {

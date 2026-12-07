@@ -115,6 +115,7 @@ $validateV104 = static function (stdClass $std): array {
 };
 $v104Std = static function () use ($dpsBase): stdClass {
     $std = $dpsBase();
+    unset($std->version);
     $std->infDPS->finNFSe = '0';
     $std->infDPS->indDest = '0';
     return $std;
@@ -131,6 +132,15 @@ $test('NT-009 regular valida no XSD da Produção Restrita de 24/11/2026', funct
     $assert($xp->evaluate('local-name(//n:infDPS/n:tpEmit/following-sibling::*[1])') === 'finNFSe');
     $assert($xp->evaluate('local-name(//n:infDPS/n:toma/following-sibling::*[1])') === 'indDest');
     $assert($xp->evaluate('local-name(//n:cServ/*[last()])') === 'xDescServ');
+    $assert($xp->evaluate('string(/n:DPS/@versao)') === '1.02', 'versão do leiaute NT-009');
+});
+
+$test('perfil atual continua na versão 1.01', function () use ($dpsBase, $assert): void {
+    $std = $dpsBase();
+    unset($std->version);
+    $dom = new DOMDocument();
+    $dom->loadXML((new Dps($std))->render(), LIBXML_NONET);
+    $assert($dom->documentElement->getAttribute('versao') === '1.01');
 });
 
 $test('NT-009 exige finNFSe e indDest na raiz', function () use ($v104Std, $validateV104, $assert): void {
