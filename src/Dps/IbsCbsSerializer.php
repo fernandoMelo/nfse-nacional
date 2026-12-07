@@ -49,6 +49,26 @@ final class IbsCbsSerializer
         $this->optional($infDps, 'tpNFSeCredito', $data->tpnfsecredito ?? null);
     }
 
+    /**
+     * Destinatário do serviço: no perfil NT-009 fica na raiz de infDPS, logo depois de toma.
+     */
+    public function renderDestination(DOMElement $infDps, stdClass $data): void
+    {
+        if ($this->profile === IbsCbsLayout::CURRENT) {
+            foreach (['inddest', 'dest'] as $field) {
+                if (isset($data->{$field})) {
+                    throw new InvalidArgumentException("{$field} na raiz de infDPS é exclusivo do perfil NT-009 v1.04; no perfil atual informe em IBSCBS.");
+                }
+            }
+            return;
+        }
+
+        if (isset($data->ibscbs->inddest) || isset($data->ibscbs->dest)) {
+            throw new InvalidArgumentException('No perfil NT-009 v1.04, indDest e dest devem ser informados em infDPS, não em IBSCBS.');
+        }
+        $this->renderDestinationFields($infDps, $data);
+    }
+
     public function renderValueAdjustment(DOMElement $valores, stdClass $data): void
     {
         $adjustment = $data->valores->vajustebc ?? null;
@@ -59,20 +79,30 @@ final class IbsCbsSerializer
             throw new InvalidArgumentException('vAjusteBC é exclusivo do perfil NT-009 v1.04.');
         }
 
+        if (isset($adjustment->pajustebcissqn) && isset($adjustment->vajustebcissqn)) {
+            throw new InvalidArgumentException('vAjusteBC aceita pAjusteBCISSQN ou vAjusteBCISSQN, não os dois.');
+        }
+
         $group = $this->group($valores, 'vAjusteBC');
         $this->optional($group, 'pAjusteBCISSQN', $adjustment->pajustebcissqn ?? null);
         $this->optional($group, 'vAjusteBCISSQN', $adjustment->vajustebcissqn ?? null);
-        if (!isset($adjustment->documentos)) {
-            return;
+        if (isset($adjustment->documentos)) {
+            $this->adjustmentDocuments($group, $adjustment->documentos);
         }
+        $this->optional($group, 'vAjusteBCIBSCBSComExt', $adjustment->vajustebcibscbscomext ?? null);
+    }
+
+    private function adjustmentDocuments(DOMElement $group, stdClass $documentos): void
+    {
         $documents = $this->group($group, 'documentos');
-        foreach ($this->items($adjustment->documentos->docajustebc ?? null, 1000, 'docAjusteBC') as $item) {
+        foreach ($this->items($documentos->docajustebc ?? null, 1000, 'docAjusteBC') as $item) {
             $node = $this->group($documents, 'docAjusteBC');
             $this->required($node, 'tpAjusteBC', $item->tpajustebc ?? null);
             $this->optional($node, 'xTpAjusteBC', $item->xtpajustebc ?? null);
             $this->required($node, 'vTotDoc', $item->vtotdoc ?? null);
-            // A grafia vAjuteAplic é a publicada no Anexo VI v1.04.00.
-            $this->required($node, 'vAjuteAplic', $item->vajuteaplic ?? null);
+            // O Anexo VI v1.04.00 grafava vAjuteAplic; o XSD de 24/11/2026 usa vAjusteAplic. A grafia antiga
+            // continua aceita na entrada para não quebrar quem já a usa.
+            $this->required($node, 'vAjusteAplic', $item->vajusteaplic ?? $item->vajuteaplic ?? null);
             $this->optional($node, 'dtEmiDoc', $item->dtemidoc ?? null);
             $this->optional($node, 'dtCompDoc', $item->dtcompdoc ?? null);
             $this->documentChoice($node, $item);
@@ -113,13 +143,9 @@ final class IbsCbsSerializer
         if ($this->profile === IbsCbsLayout::NT009_V104) {
             $this->optional($root, 'indDoacao', $ibs->inddoacao ?? null);
         }
-        $this->required($root, 'indDest', $ibs->inddest ?? null);
-        if ((string) ($ibs->inddest ?? '') === '1' && !isset($ibs->dest)) {
-            throw new InvalidArgumentException('indDest=1 exige o grupo dest.');
-        }
-        if (isset($ibs->dest)) {
-            $dest = $this->group($root, 'dest');
-            $this->party($dest, $ibs->dest);
+        // No perfil NT-009, indDest e dest saem de IBSCBS e vão para a raiz de infDPS (renderDestination)
+        if ($this->profile === IbsCbsLayout::CURRENT) {
+            $this->renderDestinationFields($root, $ibs);
         }
         if (isset($ibs->imovel)) {
             $this->profile === IbsCbsLayout::CURRENT
@@ -163,15 +189,50 @@ final class IbsCbsSerializer
         if (!$g) {
             throw new InvalidArgumentException('IBSCBS/valores/trib/gIBSCBS é obrigatório.');
         }
+        if ($this->profile === IbsCbsLayout::NT009_V104) {
+            $this->v104Taxation($trib, $values->trib, $g);
+            return;
+        }
         $gNode = $this->group($trib, 'gIBSCBS');
         $this->required($gNode, 'CST', $g->cst ?? null);
         $this->required($gNode, 'cClassTrib', $g->cclasstrib ?? null);
         $this->optional($gNode, 'cCredPres', $g->ccredpres ?? null);
-        if ($this->profile === IbsCbsLayout::NT009_V104 && isset($values->trib->gibscbsajuste)) {
-            $adjust = $this->group($trib, 'gIBSCBSAjuste');
-            $this->required($adjust, 'vIBS', $values->trib->gibscbsajuste->vibs ?? null);
-            $this->required($adjust, 'vCBS', $values->trib->gibscbsajuste->vcbs ?? null);
+        $this->regularAndDeferral($gNode, $g);
+    }
+
+    /**
+     * No perfil NT-009, CST e cClassTrib ficam direto em trib e gIBSCBS passa a ser opcional, só com crédito
+     * presumido, tributação regular e diferimento. A entrada continua a mesma do perfil atual (trib/gIBSCBS).
+     */
+    private function v104Taxation(DOMElement $trib, stdClass $tribData, stdClass $g): void
+    {
+        $this->required($trib, 'CST', $g->cst ?? null);
+        $this->required($trib, 'cClassTrib', $g->cclasstrib ?? null);
+
+        $hasDetails = isset($g->ccredpres) || isset($g->gtribregular) || isset($g->gdif)
+            || isset($g->gestornocred) || isset($g->gpagantecipado);
+        if ($hasDetails) {
+            $gNode = $this->group($trib, 'gIBSCBS');
+            $this->optional($gNode, 'cCredPres', $g->ccredpres ?? null);
+            $this->regularAndDeferral($gNode, $g);
+            if (isset($g->gestornocred)) {
+                $node = $this->group($gNode, 'gEstornoCred');
+                $this->required($node, 'vIBSEstCred', $g->gestornocred->vibsestcred ?? null);
+                $this->required($node, 'vCBSEstCred', $g->gestornocred->vcbsestcred ?? null);
+            }
+            if (isset($g->gpagantecipado)) {
+                $this->references($gNode, $g->gpagantecipado, 'gPagAntecipado');
+            }
         }
+        if (isset($tribData->gibscbsajuste)) {
+            $adjust = $this->group($trib, 'gIBSCBSAjuste');
+            $this->required($adjust, 'vIBS', $tribData->gibscbsajuste->vibs ?? null);
+            $this->required($adjust, 'vCBS', $tribData->gibscbsajuste->vcbs ?? null);
+        }
+    }
+
+    private function regularAndDeferral(DOMElement $gNode, stdClass $g): void
+    {
         if (isset($g->gtribregular)) {
             $node = $this->group($gNode, 'gTribRegular');
             $this->required($node, 'CSTReg', $g->gtribregular->cstreg ?? null);
@@ -183,13 +244,17 @@ final class IbsCbsSerializer
                 $this->required($node, $tag, $g->gdif->{$key} ?? null);
             }
         }
-        if ($this->profile === IbsCbsLayout::NT009_V104 && isset($g->gestornocred)) {
-            $node = $this->group($gNode, 'gEstornoCred');
-            $this->required($node, 'vIBSEstCred', $g->gestornocred->vibsestcred ?? null);
-            $this->required($node, 'vCBSEstCred', $g->gestornocred->vcbsestcred ?? null);
+    }
+
+    private function renderDestinationFields(DOMElement $parent, stdClass $data): void
+    {
+        $this->required($parent, 'indDest', $data->inddest ?? null);
+        if ((string) ($data->inddest ?? '') === '1' && !isset($data->dest)) {
+            throw new InvalidArgumentException('indDest=1 exige o grupo dest.');
         }
-        if ($this->profile === IbsCbsLayout::NT009_V104 && isset($g->gpagantecipado)) {
-            $this->references($gNode, $g->gpagantecipado, 'gPagAntecipado');
+        if (isset($data->dest)) {
+            $dest = $this->group($parent, 'dest');
+            $this->party($dest, $data->dest);
         }
     }
 

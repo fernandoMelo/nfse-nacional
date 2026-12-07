@@ -37,7 +37,7 @@ $currentIbs = static function (): stdClass {
 
 $v104Ibs = static function (): stdClass {
     return json_decode(json_encode([
-        'indFinal' => '0', 'cIndOp' => '010101', 'indZFMALC' => '0', 'indDoacao' => '1', 'indDest' => '0',
+        'indFinal' => '0', 'cIndOp' => '010101', 'indZFMALC' => '0', 'indDoacao' => '1',
         'valores' => ['trib' => ['gIBSCBS' => [
             'CST' => '000', 'cClassTrib' => '000001', 'cCredPres' => '01',
             'gTribRegular' => ['CSTReg' => '000', 'cClassTribReg' => '000001'],
@@ -283,7 +283,7 @@ $test('gRefNFSe, tpOper e grupos tributários atuais', function () use ($dpsBase
 });
 
 $test('perfil v1.04 move finalidade e nunca gera posição antiga', function () use ($dpsBase, $v104Ibs, $xpathFor, $assert): void {
-    $std = $dpsBase(); $std->infDPS->finNFSe = '0'; $std->infDPS->IBSCBS = $v104Ibs();
+    $std = $dpsBase(); $std->infDPS->finNFSe = '0'; $std->infDPS->IBSCBS = $v104Ibs(); $std->infDPS->indDest = '0';
     $xp = $xpathFor($std, IbsCbsLayout::NT009_V104);
     $assert($xp->evaluate('string(//n:infDPS/n:finNFSe)') === '0');
     $assert($xp->query('//n:IBSCBS/n:finNFSe')->length === 0, 'XML híbrido v1.04');
@@ -293,7 +293,7 @@ $test('perfil v1.04 move finalidade e nunca gera posição antiga', function () 
 
 $test('v1.04 suporta crédito débito e ajuste', function () use ($dpsBase, $v104Ibs, $xpathFor, $assert): void {
     foreach ([['1','tpNFSeCredito'], ['2','tpNFSeDebito']] as [$purpose, $field]) {
-        $std = $dpsBase(); $std->infDPS->finNFSe = $purpose; $std->infDPS->{$field} = '05'; $std->infDPS->IBSCBS = $v104Ibs();
+        $std = $dpsBase(); $std->infDPS->finNFSe = $purpose; $std->infDPS->{$field} = '05'; $std->infDPS->IBSCBS = $v104Ibs(); $std->infDPS->indDest = '0';
         $std->infDPS->IBSCBS->valores->trib->gIBSCBSAjuste = (object) ['vIBS' => '1.00', 'vCBS' => '2.00'];
         $xp = $xpathFor($std, IbsCbsLayout::NT009_V104);
         $assert($xp->evaluate("string(//n:infDPS/n:{$field})") === '05');
@@ -302,7 +302,7 @@ $test('v1.04 suporta crédito débito e ajuste', function () use ($dpsBase, $v10
 });
 
 $test('v1.04 suporta imóvel bens móveis pagamentos e repetições', function () use ($dpsBase, $v104Ibs, $xpathFor, $assert): void {
-    $std = $dpsBase(); $std->infDPS->finNFSe = '0'; $std->infDPS->IBSCBS = $v104Ibs();
+    $std = $dpsBase(); $std->infDPS->finNFSe = '0'; $std->infDPS->IBSCBS = $v104Ibs(); $std->infDPS->indDest = '0';
     $std->infDPS->IBSCBS->imovel = json_decode('{"cMun":"3550308","gLocacao":{"pCopropriedade":"100.00","vTotOper":"100.00"},"gUnidImob":[{"cCIB":"12345678"},{"end":{"CEP":"01001000","xLgr":"Praça da Sé","nro":"1"},"gAjusteBCLocImoveis":[{"tpAjusteBCLocImoveis":"01","vAjusteBCLocImoveis":"5.00"}]}]}');
     $std->infDPS->IBSCBS->bensMoveis = [(object) ['cNCMBemMovel'=>'12345678','xNCMBemMovel'=>'Bem','qtdNCMBemMovel'=>'1']];
     $std->infDPS->IBSCBS->gPgtoVinc = (object) ['pgto' => [(object) ['nPag'=>'1','idTransacao'=>'TX1','tpMeioPgto'=>'20','CNPJReceb'=>'12345678000199','CNPJBasePSP'=>'12345678']]];
@@ -312,10 +312,11 @@ $test('v1.04 suporta imóvel bens móveis pagamentos e repetições', function (
 });
 
 $test('v1.04 suporta vAjusteBC e proíbe gReeRepRes antigo', function () use ($dpsBase, $v104Ibs, $xpathFor, $assert): void {
-    $std = $dpsBase(); $std->infDPS->finNFSe = '0'; $std->infDPS->IBSCBS = $v104Ibs();
+    $std = $dpsBase(); $std->infDPS->finNFSe = '0'; $std->infDPS->IBSCBS = $v104Ibs(); $std->infDPS->indDest = '0';
     $std->infDPS->valores->vAjusteBC = json_decode('{"pAjusteBCISSQN":"5.00","documentos":{"docAjusteBC":[{"tpAjusteBC":"1","vTotDoc":"10.00","vAjuteAplic":"5.00","dFeNacional":{"tipoChaveDFe":"1","chaveDFe":"123"}}]}}');
     $xp = $xpathFor($std, IbsCbsLayout::NT009_V104);
     $assert($xp->query('//n:valores/n:vAjusteBC/n:documentos/n:docAjusteBC')->length === 1);
+    $assert($xp->evaluate('string(//n:docAjusteBC/n:vAjusteAplic)') === '5.00', 'grafia do XSD de 24/11/2026');
     $std->infDPS->IBSCBS->valores->gReeRepRes = (object) [];
     try { $xpathFor($std, IbsCbsLayout::NT009_V104); } catch (InvalidArgumentException) { return; }
     throw new RuntimeException('gReeRepRes obsoleto foi aceito');
@@ -324,7 +325,7 @@ $test('v1.04 suporta vAjusteBC e proíbe gReeRepRes antigo', function () use ($d
 $test('perfis rejeitam campos cruzados e perfil desconhecido', function () use ($dpsBase, $currentIbs, $v104Ibs, $xpathFor): void {
     $std = $dpsBase(); $std->infDPS->finNFSe = '0'; $std->infDPS->IBSCBS = $currentIbs();
     try { $xpathFor($std); } catch (InvalidArgumentException) {
-        $std = $dpsBase(); $std->infDPS->IBSCBS = $v104Ibs(); $std->infDPS->IBSCBS->finNFSe = '0';
+        $std = $dpsBase(); $std->infDPS->IBSCBS = $v104Ibs(); $std->infDPS->indDest = '0'; $std->infDPS->IBSCBS->finNFSe = '0';
         try { $xpathFor($std, IbsCbsLayout::NT009_V104); } catch (InvalidArgumentException) { return; }
     }
     throw new RuntimeException('XML híbrido foi aceito');

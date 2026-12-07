@@ -136,6 +136,11 @@ class Dps implements DpsInterface
                 $this->std->infdps->cmotivoemisti
             );
         }
+
+        // No perfil NT-009, finNFSe fica entre cMotivoEmisTI e chNFSeRej
+        $ibsCbsSerializer = new IbsCbsSerializer($this->dom, $this->layoutProfile);
+        $ibsCbsSerializer->renderHeader($infdps_inner, $this->std->infdps);
+
         if (isset($this->std->infdps->chnfserej)) {
             $this->dom->addChild(
                 $infdps_inner,
@@ -149,9 +154,6 @@ class Dps implements DpsInterface
             $this->std->infdps->clocemi,
             true
         );
-
-        $ibsCbsSerializer = new IbsCbsSerializer($this->dom, $this->layoutProfile);
-        $ibsCbsSerializer->renderHeader($infdps_inner, $this->std->infdps);
 
         if (isset($this->std->infdps->subst)) {
             $subst_inner = $this->dom->createElement('subst');
@@ -492,6 +494,8 @@ class Dps implements DpsInterface
             }
         }
 
+        $ibsCbsSerializer->renderDestination($infdps_inner, $this->std->infdps);
+
         $serv_inner = $this->dom->createElement('serv');
         $infdps_inner->appendChild($serv_inner);
 
@@ -534,12 +538,16 @@ class Dps implements DpsInterface
                 true
             );
         }
-        $this->dom->addChild(
-            $cserv_inner,
-            'xDescServ',
-            $this->std->infdps->serv->cserv->xdescserv,
-            true
-        );
+        // No perfil NT-009, xDescServ passa a ser o último elemento de cServ
+        $descriptionLast = $this->layoutProfile === IbsCbsLayout::NT009_V104;
+        if (!$descriptionLast) {
+            $this->dom->addChild(
+                $cserv_inner,
+                'xDescServ',
+                $this->std->infdps->serv->cserv->xdescserv,
+                true
+            );
+        }
         if (isset($this->std->infdps->serv->cserv->cnbs)) {
             $this->dom->addChild(
                 $cserv_inner,
@@ -553,6 +561,14 @@ class Dps implements DpsInterface
                 $cserv_inner,
                 'cIntContrib',
                 $this->std->infdps->serv->cserv->cintcontrib,
+                true
+            );
+        }
+        if ($descriptionLast) {
+            $this->dom->addChild(
+                $cserv_inner,
+                'xDescServ',
+                $this->std->infdps->serv->cserv->xdescserv,
                 true
             );
         }

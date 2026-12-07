@@ -108,11 +108,74 @@ $test('grupo obrigatório ausente é informado sem warnings do PHP', function ()
     }
 });
 
-$test('perfil sem XSD oficial publicado não é validado silenciosamente', function () use ($dpsBase, $assert): void {
-    $dps = new Dps($dpsBase(), IbsCbsLayout::NT009_V104);
-    try { $dps->validate('<DPS/>'); } catch (RuntimeException $error) {
-        $assert(str_contains($error->getMessage(), 'não possui XSD oficial'));
-        return;
+$validateV104 = static function (stdClass $std): array {
+    $dps = new Dps($std, IbsCbsLayout::NT009_V104);
+    $xml = $dps->render();
+    return ['errors' => $dps->getErrors(), 'schema' => $dps->validate($xml), 'xml' => $xml];
+};
+$v104Std = static function () use ($dpsBase): stdClass {
+    $std = $dpsBase();
+    $std->infDPS->finNFSe = '0';
+    $std->infDPS->indDest = '0';
+    return $std;
+};
+
+$test('NT-009 regular valida no XSD da Produção Restrita de 24/11/2026', function () use ($v104Std, $validateV104, $assert): void {
+    $result = $validateV104($v104Std());
+    $assert($result['errors'] === [], 'erros de preenchimento: ' . implode(' | ', $result['errors']));
+    $assert($result['schema'] === [], 'erros XSD: ' . implode(' | ', $result['schema']));
+    $dom = new DOMDocument();
+    $dom->loadXML($result['xml'], LIBXML_NONET);
+    $xp = new DOMXPath($dom);
+    $xp->registerNamespace('n', 'http://www.sped.fazenda.gov.br/nfse');
+    $assert($xp->evaluate('local-name(//n:infDPS/n:tpEmit/following-sibling::*[1])') === 'finNFSe');
+    $assert($xp->evaluate('local-name(//n:infDPS/n:toma/following-sibling::*[1])') === 'indDest');
+    $assert($xp->evaluate('local-name(//n:cServ/*[last()])') === 'xDescServ');
+});
+
+$test('NT-009 exige finNFSe e indDest na raiz', function () use ($v104Std, $validateV104, $assert): void {
+    foreach (['finNFSe', 'indDest'] as $field) {
+        $std = $v104Std();
+        unset($std->infDPS->{$field});
+        try { $validateV104($std); } catch (InvalidArgumentException $error) {
+            $assert(str_contains($error->getMessage(), $field), $error->getMessage());
+            continue;
+        }
+        throw new RuntimeException("Ausência de {$field} deveria ser rejeitada.");
     }
-    throw new RuntimeException('Perfil NT-009 deveria informar ausência de XSD.');
+});
+
+$test('NT-009 com destinatário diferente valida no XSD', function () use ($v104Std, $validateV104, $assert): void {
+    $std = $v104Std();
+    $std->infDPS->indDest = '1';
+    $std->infDPS->dest = (object) ['CNPJ' => '12345678000199', 'xNome' => 'DESTINATÁRIO TESTE'];
+    $result = $validateV104($std);
+    $assert($result['schema'] === [], 'erros XSD: ' . implode(' | ', $result['schema']));
+});
+
+$test('NT-009 com IBS/CBS valida no XSD com CST e cClassTrib direto em trib', function () use ($v104Std, $validateV104, $assert): void {
+    $std = $v104Std();
+    $std->infDPS->IBSCBS = json_decode(json_encode([
+        'indFinal' => '0', 'cIndOp' => '010101',
+        'valores' => ['trib' => ['gIBSCBS' => [
+            'CST' => '000', 'cClassTrib' => '000001',
+            'gTribRegular' => ['CSTReg' => '000', 'cClassTribReg' => '000001'],
+            'gDif' => ['pDifUF' => '10.00', 'pDifMun' => '5.00', 'pDifCBS' => '2.50'],
+        ]]],
+    ], JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
+    $result = $validateV104($std);
+    $assert($result['schema'] === [], 'erros XSD: ' . implode(' | ', $result['schema']));
+    $assert(str_contains($result['xml'], '<trib><CST>000</CST><cClassTrib>000001</cClassTrib><gIBSCBS><gTribRegular>'));
+
+    $std->infDPS->IBSCBS->valores->trib->gIBSCBS = (object) ['CST' => '000', 'cClassTrib' => '000001'];
+    $result = $validateV104($std);
+    $assert($result['schema'] === [], 'erros XSD sem gIBSCBS: ' . implode(' | ', $result['schema']));
+    $assert(!str_contains($result['xml'], '<gIBSCBS>'), 'gIBSCBS vazio não deve ser gerado');
+});
+
+$test('NT-009 com vAjusteBC valida no XSD', function () use ($v104Std, $validateV104, $assert): void {
+    $std = $v104Std();
+    $std->infDPS->valores->vAjusteBC = json_decode('{"vAjusteBCISSQN":"5.00","documentos":{"docAjusteBC":[{"tpAjusteBC":"2","vTotDoc":"10.00","vAjusteAplic":"5.00","docOutro":{"nDoc":"1","xDoc":"Recibo"}}]}}');
+    $result = $validateV104($std);
+    $assert($result['schema'] === [], 'erros XSD: ' . implode(' | ', $result['schema']));
 });

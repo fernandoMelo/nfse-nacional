@@ -50,15 +50,39 @@ tipos complexos permanecem estruturalmente equivalentes ao pacote de Produção.
 Esse pacote é referência de homologação e não é usado para validar
 `LAYOUT_CURRENT`.
 
-## Perfil preparado NT-009 v1.04
+## Perfil NT-009 (Produção Restrita de 24/11/2026)
 
-O Portal publicou o leiaute consolidado no Anexo VI v1.04.00:
+Desde 20/10/2026 a Sefin da Produção Restrita valida a DPS pelo leiaute da NT
+SE/CGNFS-e 009. A DPS no leiaute NT-004 é rejeitada com `E1235` (por exemplo,
+`cLocEmi` onde se espera `finNFSe`). O pacote oficial usado pelo perfil
+`nt009-v1.04` é:
 
-<https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-04-00-2013-nt009.xlsx>
+<https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/esquemas-xsd-producao-restrita-20261124.zip>
 
-Até a data desta implementação, o Portal não publicou um pacote XSD v1.04
-correspondente. Por isso o perfil `nt009-v1.04` possui testes estruturais e
-não é validado contra o XSD v1.01.
+SHA-256 do pacote: `1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0`.
+Os arquivos `DPS_v1.01.xsd`, `tiposComplexos_v1.01.xsd`, `tiposSimples_v1.01.xsd`
+e `xmldsig-core-schema.xsd` estão em `producao-restrita-20261124/`, com os finais
+de linha normalizados pelo Git. `Dps::validate()` usa esse XSD no perfil NT-009.
+
+Diferenças em relação ao perfil atual que o perfil NT-009 aplica:
+
+- `finNFSe` na raiz de `infDPS`, entre `cMotivoEmisTI` e `chNFSeRej`
+  (o XSD aceita somente `0`, NFS-e regular);
+- `indDest` (obrigatório) e `dest` na raiz de `infDPS`, logo depois de `toma`,
+  e não mais em `IBSCBS`;
+- `xDescServ` passa a ser o último elemento de `cServ`;
+- em `IBSCBS/valores/trib`, `CST` e `cClassTrib` ficam direto em `trib`, e
+  `gIBSCBS` vira opcional, só com `cCredPres`, `gTribRegular` e `gDif`. A
+  entrada continua em `trib/gIBSCBS`, como no perfil atual;
+- `vDedRed`/`gReeRepRes` dão lugar a `valores/vAjusteBC`, com `vAjusteAplic`
+  (a grafia `vAjuteAplic` do Anexo VI v1.04.00 continua aceita na entrada) e
+  `vAjusteBCIBSCBSComExt`.
+
+Campos do Anexo VI v1.04 que não constam no XSD de 24/11/2026 (`tpNFSeCredito`,
+`tpNFSeDebito`, `indZFMALC`, `indDoacao`, `gPgtoVinc`, `gIBSCBSAjuste`,
+`gEstornoCred`, `gPagAntecipado`) continuam sendo montados, mas são apontados
+por `Dps::validate()`. Os grupos `comExt`, `atvEvento` e `condominios` não foram
+adaptados ao XSD novo.
 
 ## Municípios
 
