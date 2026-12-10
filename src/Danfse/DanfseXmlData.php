@@ -125,7 +125,7 @@ final class DanfseXmlData
             'homologation' => $tpAmb === '2',
             'watermark' => $watermark,
             'consultation_url' => 'https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=' . rawurlencode($key),
-            'provider' => $this->party($prest, $municipality, $uf),
+            'provider' => $this->provider($inf, $dps, $prest, $municipality, $uf),
             'customer' => $this->party($toma),
             'customer_identified' => $toma !== null,
             'recipient' => $this->party($dest),
@@ -300,6 +300,35 @@ final class DanfseXmlData
             ]),
             'amount' => $this->money($this->text('./*[local-name()="vISSQN"]', $nfseValores)),
         ];
+    }
+
+    /**
+     * Quando o emitente é o prestador, a DPS pode trazer só o CNPJ dele: nome, endereço, telefone e e-mail ficam no
+     * grupo emit, que a Sefin preenche pelo cadastro nacional. O que a DPS informou continua valendo.
+     *
+     * @return array<string, mixed>
+     */
+    private function provider(
+        ?DOMElement $inf,
+        ?DOMElement $dps,
+        ?DOMElement $prest,
+        string $knownCity,
+        string $knownUf
+    ): array {
+        $provider = $this->party($prest, $knownCity, $knownUf);
+        $emit = $this->node('./*[local-name()="emit"]', $inf);
+
+        if (!$emit instanceof DOMElement || !in_array($this->text('./*[local-name()="tpEmit"]', $dps), ['', '1'], true)) {
+            return $provider;
+        }
+
+        foreach ($this->party($emit, $knownCity, $knownUf) as $field => $value) {
+            if (trim((string) ($provider[$field] ?? '')) === '') {
+                $provider[$field] = $value;
+            }
+        }
+
+        return $provider;
     }
 
     /** @return array<string, mixed> */

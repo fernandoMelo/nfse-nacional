@@ -94,6 +94,22 @@ $test('XML inválido', function () use ($assert): void {
     throw new RuntimeException('XML inválido aceito');
 });
 
+$test('prestador só com CNPJ usa o emitente', function () use ($fixture, $assert): void {
+    $prest = '<prest><CNPJ>12345678000199</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN>'
+        . '<regEspTrib>2</regEspTrib></regTrib></prest>';
+    $xml = preg_replace('~<prest>.*?</prest>~s', $prest, $fixture) ?? '';
+    $provider = DanfseXmlData::fromXml($xml)['provider'];
+    $assert($provider['name'] === 'Prestador Anonimizado Ltda', 'nome do emitente');
+    $assert($provider['address'] === 'Rua Um, 10, Centro', 'endereço do emitente');
+    $assert(str_starts_with($provider['ibge_postal'], '3550308 / '), 'IBGE e CEP do emitente');
+    $assert($provider['document'] !== '', 'CNPJ do prestador');
+    $emitter = str_replace('<tpEmit>1</tpEmit>', '<tpEmit>2</tpEmit>', $xml);
+    $assert(DanfseXmlData::fromXml($emitter)['provider']['name'] === '', 'tomador emitente não usa o emit');
+    $complete = DanfseXmlData::fromXml($fixture)['provider'];
+    $assert($complete['email'] === 'prestador@example.invalid', 'e-mail informado na DPS');
+    $assert($complete['municipal_registration'] === '12345', 'IM informada na DPS');
+});
+
 $test('tomador e intermediário ausentes', function () use ($fixture, $assert): void {
     $xml = preg_replace('~<toma>.*?</toma>~s', '', $fixture) ?? '';
     $data = DanfseXmlData::fromXml($xml);
@@ -149,6 +165,15 @@ if (class_exists('TCPDF') && getenv('RUN_PDF') === '1') {
         $assert(str_starts_with((new DanfsePdf())->renderFromXml($substituted), '%PDF-'));
         $long = str_replace('Informação complementar da operação.', str_repeat('Descrição extensa ', 200), $fixture);
         $assert(str_starts_with((new DanfsePdf())->renderFromXml($long), '%PDF-'));
+    });
+    $test('logo no PDF gerado pelo servidor web', function () use ($fixture, $assert): void {
+        $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        $_SERVER['DOCUMENT_ROOT'] = '/var/www/app/public';
+        try { $pdf = (new DanfsePdf())->renderFromXml($fixture); }
+        finally {
+            if ($documentRoot === null) { unset($_SERVER['DOCUMENT_ROOT']); } else { $_SERVER['DOCUMENT_ROOT'] = $documentRoot; }
+        }
+        $assert(str_contains($pdf, '/Subtype /Image'), 'logo ausente com DOCUMENT_ROOT definido');
     });
     $test('gravação de arquivo e falha explícita', function () use ($fixture, $assert): void {
         $path = tempnam(sys_get_temp_dir(), 'danfse-');

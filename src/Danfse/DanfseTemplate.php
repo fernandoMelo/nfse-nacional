@@ -15,7 +15,9 @@ final class DanfseTemplate
         $federal = $data['federal_tax'];
         $ibsCbs = $data['ibs_cbs'];
         $totals = $data['totals'];
-        $logo = __DIR__ . '/assets/logo_nfse_horizontal.png';
+        // Embutido no HTML: com caminho de arquivo, o TCPDF prefixa o DOCUMENT_ROOT quando roda no servidor web e o
+        // logo some do PDF
+        $logo = 'data:image/png;base64,' . base64_encode((string) file_get_contents(__DIR__ . '/assets/logo_nfse_horizontal.png'));
         $homologation = $data['homologation']
             ? '<div class="invalid">NFS-e SEM VALIDADE JURÍDICA</div>'
             : '';
