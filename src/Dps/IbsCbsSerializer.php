@@ -148,6 +148,7 @@ final class IbsCbsSerializer
             $this->renderDestinationFields($root, $ibs);
         }
         if (isset($ibs->imovel)) {
+            $this->rejectPropertyFieldsFromOtherProfile($ibs->imovel);
             $this->profile === IbsCbsLayout::CURRENT
                 ? $this->currentProperty($root, $ibs->imovel)
                 : $this->v104Property($root, $ibs->imovel);
@@ -298,11 +299,23 @@ final class IbsCbsSerializer
         if (isset($property->ccib)) {
             $this->required($node, 'cCIB', $property->ccib);
         } elseif (isset($property->end)) {
+            // TCEnderObraEvento: CEP ou endExt (sem país) e o logradouro
             $end = $this->group($node, 'end');
-            $this->optional($end, 'CEP', $property->end->cep ?? null);
-            foreach (['xlgr' => 'xLgr', 'nro' => 'nro', 'xcpl' => 'xCpl', 'xbairro' => 'xBairro'] as $key => $tag) {
-                $this->optional($end, $tag, $property->end->{$key} ?? null);
+            if (isset($property->end->cep) === isset($property->end->endext)) {
+                throw new InvalidArgumentException('imovel/end deve conter CEP ou endExt.');
             }
+            if (isset($property->end->cep)) {
+                $this->required($end, 'CEP', $property->end->cep);
+            } else {
+                $external = $this->group($end, 'endExt');
+                foreach (['cendpost' => 'cEndPost', 'xcidade' => 'xCidade', 'xestprovreg' => 'xEstProvReg'] as $key => $tag) {
+                    $this->required($external, $tag, $property->end->endext->{$key} ?? null);
+                }
+            }
+            $this->required($end, 'xLgr', $property->end->xlgr ?? null);
+            $this->required($end, 'nro', $property->end->nro ?? null);
+            $this->optional($end, 'xCpl', $property->end->xcpl ?? null);
+            $this->required($end, 'xBairro', $property->end->xbairro ?? null);
         } else {
             throw new InvalidArgumentException('imovel deve conter cCIB ou end no perfil atual.');
         }
@@ -387,6 +400,26 @@ final class IbsCbsSerializer
         $items = $this->items($data->refnfse ?? null, 99, $name . '/refNFSe');
         $node = $this->group($parent, $name);
         foreach ($items as $reference) $this->required($node, 'refNFSe', $reference);
+    }
+
+    /**
+     * O imóvel mudou de formato: no perfil atual traz inscImobFisc e cCIB ou end; no NT-009 traz cMun, gLocacao e
+     * as unidades em gUnidImob. Campo do outro formato seria ignorado sem aviso.
+     */
+    private function rejectPropertyFieldsFromOtherProfile(stdClass $property): void
+    {
+        $other = $this->profile === IbsCbsLayout::CURRENT
+            ? ['cmun' => 'cMun', 'glocacao' => 'gLocacao', 'gunidimob' => 'gUnidImob']
+            : ['inscimobfisc' => 'inscImobFisc', 'ccib' => 'cCIB', 'end' => 'end'];
+        foreach ($other as $field => $name) {
+            if (isset($property->{$field})) {
+                throw new InvalidArgumentException(sprintf(
+                    'imovel/%s não existe no leiaute %s da DPS.',
+                    $name,
+                    IbsCbsLayout::VERSIONS[$this->profile]
+                ));
+            }
+        }
     }
 
     private function rejectFieldsFromOtherProfile(stdClass $ibs): void

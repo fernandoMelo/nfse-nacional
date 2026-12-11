@@ -116,3 +116,61 @@ $test('BM sai antes de tpRetISSQN e recusa valor e percentual juntos', function 
     } catch (InvalidArgumentException) { return; }
     throw new RuntimeException('BM com valor e percentual aceito');
 });
+
+$imovelIbs = static function (string $profile, array $imovel): stdClass {
+    $ibs = ['indFinal' => '0', 'cIndOp' => '010101', 'imovel' => $imovel,
+        'valores' => ['trib' => ['gIBSCBS' => ['CST' => '000', 'cClassTrib' => '000001']]]];
+    if ($profile === IbsCbsLayout::CURRENT) {
+        $ibs = ['finNFSe' => '0'] + $ibs + ['indDest' => '0'];
+    }
+    return json_decode(json_encode($ibs, JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
+};
+
+$test('imovel no leiaute 1.01 com CEP ou endereço no exterior', function () use ($grupoDps, $imovelIbs, $assert): void {
+    foreach ([
+        ['inscImobFisc' => '123', 'end' => ['CEP' => '01001000', 'xLgr' => 'Rua E', 'nro' => '5', 'xBairro' => 'Centro']],
+        ['end' => ['endExt' => ['cEndPost' => '10001', 'xCidade' => 'New York', 'xEstProvReg' => 'NY'],
+            'xLgr' => '5th Avenue', 'nro' => '1', 'xBairro' => 'Manhattan']],
+        ['cCIB' => '12345678'],
+    ] as $imovel) {
+        [, $errors] = $grupoDps(IbsCbsLayout::CURRENT, static function (stdClass $inf) use ($imovelIbs, $imovel): void {
+            $inf->IBSCBS = $imovelIbs(IbsCbsLayout::CURRENT, $imovel);
+        });
+        $assert($errors === [], implode(' | ', $errors));
+    }
+});
+
+$test('imovel no leiaute 1.02 com locação e unidades', function () use ($grupoDps, $imovelIbs, $assert): void {
+    [$xml, $errors] = $grupoDps(IbsCbsLayout::NT009_V104, static function (stdClass $inf) use ($imovelIbs): void {
+        $inf->IBSCBS = $imovelIbs(IbsCbsLayout::NT009_V104, [
+            'cMun' => '3550308',
+            'gLocacao' => ['pCopropriedade' => '50.00', 'vTotOper' => '1000.00'],
+            'gUnidImob' => [
+                ['cCIB' => '12345678'],
+                ['end' => ['CEP' => '01001000', 'xLgr' => 'Rua F', 'nro' => '6'],
+                    'gAjusteBCLocImoveis' => [['tpAjusteBCLocImoveis' => '01', 'vAjusteBCLocImoveis' => '10.00']]],
+            ],
+        ]);
+    });
+    $assert($errors === [], implode(' | ', $errors));
+    $assert(substr_count($xml, '<gUnidImob>') === 2, 'duas unidades');
+});
+
+$test('imovel recusa campo do outro leiaute', function () use ($grupoDps, $imovelIbs): void {
+    foreach ([
+        [IbsCbsLayout::CURRENT, ['cMun' => '3550308', 'cCIB' => '12345678']],
+        [IbsCbsLayout::NT009_V104, ['cMun' => '3550308', 'cCIB' => '12345678']],
+    ] as [$profile, $imovel]) {
+        try {
+            $grupoDps($profile, static function (stdClass $inf) use ($imovelIbs, $profile, $imovel): void {
+                $inf->IBSCBS = $imovelIbs($profile, $imovel);
+            });
+        } catch (InvalidArgumentException $error) {
+            if (!str_contains($error->getMessage(), 'imovel/')) {
+                throw $error;
+            }
+            continue;
+        }
+        throw new RuntimeException("imovel com campo de outro leiaute aceito em {$profile}");
+    }
+});
