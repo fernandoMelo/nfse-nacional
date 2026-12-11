@@ -7,6 +7,7 @@ namespace Hadder\NfseNacional;
  *
  */
 
+use DOMElement;
 use DOMException;
 use DOMNode;
 use Hadder\NfseNacional\Dps\IbsCbsLayout;
@@ -501,19 +502,15 @@ class Dps implements DpsInterface
 
         $locprest_inner = $this->dom->createElement('locPrest');
         $serv_inner->appendChild($locprest_inner);
-        $this->dom->addChild(
-            $locprest_inner,
-            'cLocPrestacao',
-            $this->std->infdps->serv->locprest->clocprestacao,
-            true
-        );
-        if (isset($this->std->infdps->serv->locprest->cpaisprestacao)) {
-            $this->dom->addChild(
-                $locprest_inner,
-                'cPaisPrestacao',
-                $this->std->infdps->serv->locprest->cpaisprestacao,
-                true
-            );
+        // locPrest é uma escolha: município (cLocPrestacao) ou, para serviço prestado no exterior, país
+        $locPrest = $this->std->infdps->serv->locprest;
+        if (isset($locPrest->clocprestacao) && isset($locPrest->cpaisprestacao)) {
+            throw new \InvalidArgumentException('locPrest aceita cLocPrestacao ou cPaisPrestacao, não os dois.');
+        }
+        if (isset($locPrest->cpaisprestacao)) {
+            $this->dom->addChild($locprest_inner, 'cPaisPrestacao', $locPrest->cpaisprestacao, true);
+        } else {
+            $this->dom->addChild($locprest_inner, 'cLocPrestacao', $locPrest->clocprestacao ?? null, true);
         }
 
         $cserv_inner = $this->dom->createElement('cServ');
@@ -577,71 +574,7 @@ class Dps implements DpsInterface
         if (isset($this->std->infdps->serv->comext)) {
             $comext_inner = $this->dom->createElement('comExt');
             $serv_inner->appendChild($comext_inner);
-
-            $this->dom->addChild(
-                $comext_inner,
-                'mdPrestacao',
-                $this->std->infdps->serv->comext->mdprestacao
-            );
-
-            $this->dom->addChild(
-                $comext_inner,
-                'vincPrest',
-                $this->std->infdps->serv->comext->vincprest
-            );
-
-            $this->dom->addChild(
-                $comext_inner,
-                'tpMoeda',
-                $this->std->infdps->serv->comext->tpmoeda
-            );
-
-            $this->dom->addChild(
-                $comext_inner,
-                'vServMoeda',
-                $this->std->infdps->serv->comext->vservmoeda
-            );
-
-            $this->dom->addChild(
-                $comext_inner,
-                'mecAFComexP',
-                $this->std->infdps->serv->comext->mecafcomexp
-            );
-
-            $this->dom->addChild(
-                $comext_inner,
-                'mecAFComexT',
-                $this->std->infdps->serv->comext->mecafcomext
-            );
-
-            $this->dom->addChild(
-                $comext_inner,
-                'movTempBens',
-                $this->std->infdps->serv->comext->movtempbens
-            );
-
-            if (isset($this->std->infdps->serv->comext->ndi)) {
-                $this->dom->addChild(
-                    $comext_inner,
-                    'nDI',
-                    $this->std->infdps->serv->comext->ndi
-                );
-            }
-
-            if (isset($this->std->infdps->serv->comext->nre)) {
-                $this->dom->addChild(
-                    $comext_inner,
-                    'nRE',
-                    $this->std->infdps->serv->comext->nre
-                );
-            }
-
-
-            $this->dom->addChild(
-                $comext_inner,
-                'mdic',
-                $this->std->infdps->serv->comext->mdic
-            );
+            $this->renderComExt($comext_inner, $this->std->infdps->serv->comext);
         }
 
         // Monta grupo obra
@@ -1578,6 +1511,67 @@ class Dps implements DpsInterface
      * Grupos obrigatórios do leiaute que o render acessa diretamente
      * @return void
      */
+    /**
+     * Grupo comExt: o leiaute NT-009 (1.02) troca vServMoeda, nDI e nRE por nFatura, vFatura, nDUIMP, nDUE e
+     * nContCambio. Campo do outro leiaute é recusado para não sumir do XML sem aviso.
+     */
+    private function renderComExt(DOMElement $comExt, stdClass $data): void
+    {
+        $nt009 = $this->layoutProfile === IbsCbsLayout::NT009_V104;
+        $otherProfile = $nt009
+            ? ['vservmoeda' => 'vServMoeda', 'ndi' => 'nDI', 'nre' => 'nRE']
+            : [
+                'nfatura' => 'nFatura',
+                'vfatura' => 'vFatura',
+                'nduimp' => 'nDUIMP',
+                'ndue' => 'nDUE',
+                'ncontcambio' => 'nContCambio',
+            ];
+
+        foreach ($otherProfile as $field => $name) {
+            if (isset($data->{$field})) {
+                throw new \InvalidArgumentException(sprintf(
+                    'comExt/%s não existe no leiaute %s da DPS.',
+                    $name,
+                    IbsCbsLayout::VERSIONS[$this->layoutProfile]
+                ));
+            }
+        }
+
+        $fields = $nt009
+            ? [
+                'mdPrestacao' => true,
+                'vincPrest' => true,
+                'tpMoeda' => true,
+                'nFatura' => false,
+                'vFatura' => false,
+                'mecAFComexP' => true,
+                'mecAFComexT' => true,
+                'movTempBens' => true,
+                'nDUIMP' => false,
+                'nDUE' => false,
+                'mdic' => true,
+                'nContCambio' => false,
+            ]
+            : [
+                'mdPrestacao' => true,
+                'vincPrest' => true,
+                'tpMoeda' => true,
+                'vServMoeda' => true,
+                'mecAFComexP' => true,
+                'mecAFComexT' => true,
+                'movTempBens' => true,
+                'nDI' => false,
+                'nRE' => false,
+                'mdic' => true,
+            ];
+
+        foreach ($fields as $name => $required) {
+            $value = $data->{strtolower($name)} ?? null;
+            $this->dom->addChild($comExt, $name, $value === null ? null : (string) $value, $required);
+        }
+    }
+
     private function assertRequiredGroups(): void
     {
         $groups = ['prest', 'prest.regTrib', 'serv', 'serv.locPrest', 'serv.cServ', 'valores', 'valores.vServPrest', 'valores.trib', 'valores.trib.tribMun'];

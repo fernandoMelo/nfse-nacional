@@ -95,8 +95,13 @@ eventos aceitam 50 caracteres `[0-9A-Z]`.
 Campos do Anexo VI v1.04 que não constam no XSD de 24/11/2026 (`tpNFSeCredito`,
 `tpNFSeDebito`, `indZFMALC`, `indDoacao`, `gPgtoVinc`, `gIBSCBSAjuste`,
 `gEstornoCred`, `gPagAntecipado`) continuam sendo montados, mas são apontados
-por `Dps::validate()`. Os grupos `comExt`, `atvEvento` e `condominios` não foram
-adaptados ao XSD novo.
+por `Dps::validate()`. Os grupos `atvEvento` e `condominios` não foram adaptados
+ao XSD novo.
+
+`comExt` segue o leiaute do perfil: no NT-009 (1.02) saem `vServMoeda`, `nDI` e
+`nRE` e entram `nFatura`, `vFatura`, `nDUIMP`, `nDUE` e `nContCambio`; campo do
+outro leiaute é recusado com `InvalidArgumentException`. Tomador estrangeiro com
+`comExt` no leiaute 1.02 foi autorizado na Produção Restrita em 11/12/2026.
 
 ## Municípios
 
