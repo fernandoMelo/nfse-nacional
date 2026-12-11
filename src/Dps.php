@@ -497,6 +497,12 @@ class Dps implements DpsInterface
 
         $ibsCbsSerializer->renderDestination($infdps_inner, $this->std->infdps);
 
+        if (isset($this->std->infdps->interm)) {
+            $interm_inner = $this->dom->createElement('interm');
+            $infdps_inner->appendChild($interm_inner);
+            $this->renderParty($interm_inner, $this->std->infdps->interm, 'interm');
+        }
+
         $serv_inner = $this->dom->createElement('serv');
         $infdps_inner->appendChild($serv_inner);
 
@@ -577,171 +583,19 @@ class Dps implements DpsInterface
             $this->renderComExt($comext_inner, $this->std->infdps->serv->comext);
         }
 
-        // Monta grupo obra
         if (isset($this->std->infdps->serv->obra)) {
             $obra_inner = $this->dom->createElement('obra');
             $serv_inner->appendChild($obra_inner);
-
-            // inscImobFisc (opcional)
-            if (isset($this->std->infdps->serv->obra->inscimobfisc)) {
-                $this->dom->addChild(
-                    $obra_inner,
-                    'inscImobFisc',
-                    $this->std->infdps->serv->obra->inscimobfisc,
-                    true
-                );
-            }
-
-            // cObra (normalmente obrigatório quando obra existir)
-            if (isset($this->std->infdps->serv->obra->cobra)) {
-                $this->dom->addChild(
-                    $obra_inner,
-                    'cObra',
-                    $this->std->infdps->serv->obra->cobra,
-                    true
-                );
-            }
-
-            // cCIB (validação do layout pode rejeitar se inválido)
-            if (isset($this->std->infdps->serv->obra->ccib)) {
-                $this->dom->addChild(
-                    $obra_inner,
-                    'cCIB',
-                    $this->std->infdps->serv->obra->ccib,
-                    true
-                );
-            }
-
-            // end (endereço nacional)
-            if (isset($this->std->infdps->serv->obra->end)) {
-                $end_obra_inner = $this->dom->createElement('end');
-                $obra_inner->appendChild($end_obra_inner);
-
-                if (isset($this->std->infdps->serv->obra->end->cep)) {
-                    $this->dom->addChild(
-                        $end_obra_inner,
-                        'CEP',
-                        $this->std->infdps->serv->obra->end->cep,
-                        true
-                    );
-                }
-
-                if (isset($this->std->infdps->serv->obra->end->xlgr)) {
-                    $this->dom->addChild(
-                        $end_obra_inner,
-                        'xLgr',
-                        $this->std->infdps->serv->obra->end->xlgr,
-                        true
-                    );
-                }
-
-                if (isset($this->std->infdps->serv->obra->end->nro)) {
-                    $this->dom->addChild(
-                        $end_obra_inner,
-                        'nro',
-                        $this->std->infdps->serv->obra->end->nro,
-                        true
-                    );
-                }
-
-                // xCpl (opcional)
-                if (isset($this->std->infdps->serv->obra->end->xcpl)) {
-                    $this->dom->addChild(
-                        $end_obra_inner,
-                        'xCpl',
-                        $this->std->infdps->serv->obra->end->xcpl,
-                        true
-                    );
-                }
-
-                if (isset($this->std->infdps->serv->obra->end->xbairro)) {
-                    $this->dom->addChild(
-                        $end_obra_inner,
-                        'xBairro',
-                        $this->std->infdps->serv->obra->end->xbairro,
-                        true
-                    );
-                }
-            }
+            $this->renderObra($obra_inner, $this->std->infdps->serv->obra);
         }
 
         //TODO Fazer grupo lsadppu
         if (isset($this->std->infdps->serv->atvevento)) {
             $atvEvento_inner = $this->dom->createElement('atvEvento');
             $serv_inner->appendChild($atvEvento_inner);
-
-            // Campo: xNome
-            if (isset($this->std->infdps->serv->atvevento->xnome)) {
-                $this->dom->addChild(
-                    $atvEvento_inner,
-                    'xNome',
-                    $this->std->infdps->serv->atvevento->xnome,
-                    true
-                );
-            }
-
-            // Campo: dtIni
-            if (isset($this->std->infdps->serv->atvevento->dtini)) {
-                $this->dom->addChild(
-                    $atvEvento_inner,
-                    'dtIni',
-                    $this->std->infdps->serv->atvevento->dtini,
-                    true
-                );
-            }
-
-            // Campo: dtFim
-            if (isset($this->std->infdps->serv->atvevento->dtfim)) {
-                $this->dom->addChild(
-                    $atvEvento_inner,
-                    'dtFim',
-                    $this->std->infdps->serv->atvevento->dtfim,
-                    true
-                );
-            }
-
-            // Endereço do evento
-            if (isset($this->std->infdps->serv->atvevento->end)) {
-                $end_evento_inner = $this->dom->createElement('end');
-                $atvEvento_inner->appendChild($end_evento_inner);
-
-                if (isset($this->std->infdps->serv->atvevento->end->cep)) {
-                    $this->dom->addChild(
-                        $end_evento_inner,
-                        'CEP',
-                        $this->std->infdps->serv->atvevento->end->cep,
-                        true
-                    );
-                }
-
-                if (isset($this->std->infdps->serv->atvevento->end->xlgr)) {
-                    $this->dom->addChild(
-                        $end_evento_inner,
-                        'xLgr',
-                        $this->std->infdps->serv->atvevento->end->xlgr,
-                        true
-                    );
-                }
-
-                if (isset($this->std->infdps->serv->atvevento->end->nro)) {
-                    $this->dom->addChild(
-                        $end_evento_inner,
-                        'nro',
-                        $this->std->infdps->serv->atvevento->end->nro,
-                        true
-                    );
-                }
-
-                if (isset($this->std->infdps->serv->atvevento->end->xbairro)) {
-                    $this->dom->addChild(
-                        $end_evento_inner,
-                        'xBairro',
-                        $this->std->infdps->serv->atvevento->end->xbairro,
-                        true
-                    );
-                }
-            }
+            $this->renderAtvEvento($atvEvento_inner, $this->std->infdps->serv->atvevento);
         }
+
         //TODO Fazer grupo explRod
 
 
@@ -789,12 +643,14 @@ class Dps implements DpsInterface
             }
             $gItemPed_inner = $this->dom->createElement('gItemPed');
             $infocompl_inner->appendChild($gItemPed_inner);
-            $this->dom->addChild(
-                $gItemPed_inner,
-                'xItemPed',
-                $this->std->infdps->serv->infocompl->gitemped->xitemped,
-                true
-            );
+            $items = $this->std->infdps->serv->infocompl->gitemped->xitemped;
+            $items = is_array($items) ? $items : [$items];
+            if (count($items) > 99) {
+                throw new \InvalidArgumentException('gItemPed aceita no máximo 99 xItemPed.');
+            }
+            foreach ($items as $item) {
+                $this->dom->addChild($gItemPed_inner, 'xItemPed', (string) $item, true);
+            }
         }
         if (isset($this->std->infdps->serv->infocompl->xinfcomp)) {
             if (!isset($infocompl_inner)) {
@@ -904,6 +760,12 @@ class Dps implements DpsInterface
                 'cPaisResult',
                 $tribMun->cpaisresult
             );
+        }
+
+        if (isset($tribMun->bm)) {
+            $bm_inner = $this->dom->createElement('BM');
+            $tribmun_inner->appendChild($bm_inner);
+            $this->renderBeneficioMunicipal($bm_inner, $tribMun->bm);
         }
 
         if (isset($this->std->infdps->valores->trib->tribmun->tpretissqn)) {
@@ -1511,6 +1373,131 @@ class Dps implements DpsInterface
      * Grupos obrigatórios do leiaute que o render acessa diretamente
      * @return void
      */
+    /**
+     * Pessoa no leiaute TCInfoPessoa (intermediário): uma identificação entre CNPJ, CPF, NIF e cNaoNIF.
+     */
+    private function renderParty(DOMElement $node, stdClass $party, string $group): void
+    {
+        $ids = array_values(array_filter(['cnpj', 'cpf', 'nif', 'cnaonif'], static fn ($key) => isset($party->{$key})));
+        if (count($ids) !== 1) {
+            throw new \InvalidArgumentException("{$group} deve conter exatamente um entre CNPJ, CPF, NIF ou cNaoNIF.");
+        }
+        $tags = ['cnpj' => 'CNPJ', 'cpf' => 'CPF', 'nif' => 'NIF', 'cnaonif' => 'cNaoNIF'];
+        $this->dom->addChild($node, $tags[$ids[0]], (string) $party->{$ids[0]}, true);
+        $this->dom->addChild($node, 'CAEPF', $party->caepf ?? null);
+        $this->dom->addChild($node, 'IM', $party->im ?? null);
+        $this->dom->addChild($node, 'xNome', $party->xnome ?? null, true);
+        if (isset($party->end)) {
+            $end = $this->dom->createElement('end');
+            $node->appendChild($end);
+            if (isset($party->end->endnac) === isset($party->end->endext)) {
+                throw new \InvalidArgumentException("{$group}/end deve conter endNac ou endExt.");
+            }
+            if (isset($party->end->endnac)) {
+                $national = $this->dom->createElement('endNac');
+                $end->appendChild($national);
+                $this->dom->addChild($national, 'cMun', $party->end->endnac->cmun ?? null, true);
+                $this->dom->addChild($national, 'CEP', $party->end->endnac->cep ?? null, true);
+            } else {
+                $external = $this->dom->createElement('endExt');
+                $end->appendChild($external);
+                foreach (['cPais', 'cEndPost', 'xCidade', 'xEstProvReg'] as $tag) {
+                    $this->dom->addChild($external, $tag, $party->end->endext->{strtolower($tag)} ?? null, true);
+                }
+            }
+            $this->renderStreet($end, $party->end);
+        }
+        $this->dom->addChild($node, 'fone', $party->fone ?? null);
+        $this->dom->addChild($node, 'email', $party->email ?? null);
+    }
+
+    /**
+     * Obra: inscrição imobiliária opcional e uma identificação entre cObra, cCIB e endereço.
+     */
+    private function renderObra(DOMElement $node, stdClass $obra): void
+    {
+        $this->dom->addChild($node, 'inscImobFisc', $obra->inscimobfisc ?? null);
+        $ids = array_values(array_filter(['cobra', 'ccib', 'end'], static fn ($key) => isset($obra->{$key})));
+        if (count($ids) !== 1) {
+            throw new \InvalidArgumentException('obra deve conter exatamente um entre cObra, cCIB ou end.');
+        }
+        if ($ids[0] === 'end') {
+            $this->renderSimpleAddress($node, $obra->end, 'obra/end');
+            return;
+        }
+        $this->dom->addChild($node, $ids[0] === 'cobra' ? 'cObra' : 'cCIB', (string) $obra->{$ids[0]}, true);
+    }
+
+    /**
+     * Evento: nome e período, cMun só no leiaute NT-009 e uma identificação entre idAtvEvt e endereço.
+     */
+    private function renderAtvEvento(DOMElement $node, stdClass $evento): void
+    {
+        $this->dom->addChild($node, 'xNome', $evento->xnome ?? null, true);
+        $this->dom->addChild($node, 'dtIni', $evento->dtini ?? null, true);
+        $this->dom->addChild($node, 'dtFim', $evento->dtfim ?? null, true);
+        if (isset($evento->cmun)) {
+            if ($this->layoutProfile !== IbsCbsLayout::NT009_V104) {
+                throw new \InvalidArgumentException(sprintf(
+                    'atvEvento/cMun não existe no leiaute %s da DPS.',
+                    IbsCbsLayout::VERSIONS[$this->layoutProfile]
+                ));
+            }
+            $this->dom->addChild($node, 'cMun', (string) $evento->cmun, true);
+        }
+        if (isset($evento->idatvevt) === isset($evento->end)) {
+            throw new \InvalidArgumentException('atvEvento deve conter idAtvEvt ou end.');
+        }
+        if (isset($evento->idatvevt)) {
+            $this->dom->addChild($node, 'idAtvEvt', (string) $evento->idatvevt, true);
+            return;
+        }
+        $this->renderSimpleAddress($node, $evento->end, 'atvEvento/end');
+    }
+
+    /**
+     * Endereço simples de obra e evento: CEP ou endExt sem país.
+     */
+    private function renderSimpleAddress(DOMElement $parent, stdClass $address, string $group): void
+    {
+        $end = $this->dom->createElement('end');
+        $parent->appendChild($end);
+        if (isset($address->cep) === isset($address->endext)) {
+            throw new \InvalidArgumentException("{$group} deve conter CEP ou endExt.");
+        }
+        if (isset($address->cep)) {
+            $this->dom->addChild($end, 'CEP', (string) $address->cep, true);
+        } else {
+            $external = $this->dom->createElement('endExt');
+            $end->appendChild($external);
+            foreach (['cEndPost', 'xCidade', 'xEstProvReg'] as $tag) {
+                $this->dom->addChild($external, $tag, $address->endext->{strtolower($tag)} ?? null, true);
+            }
+        }
+        $this->renderStreet($end, $address);
+    }
+
+    private function renderStreet(DOMElement $end, stdClass $address): void
+    {
+        $this->dom->addChild($end, 'xLgr', $address->xlgr ?? null, true);
+        $this->dom->addChild($end, 'nro', $address->nro ?? null, true);
+        $this->dom->addChild($end, 'xCpl', $address->xcpl ?? null);
+        $this->dom->addChild($end, 'xBairro', $address->xbairro ?? null, true);
+    }
+
+    /**
+     * Benefício municipal: nBM e, no máximo, um entre valor (vRedBCBM) e percentual (pRedBCBM) de redução da base.
+     */
+    private function renderBeneficioMunicipal(DOMElement $node, stdClass $bm): void
+    {
+        if (isset($bm->vredbcbm) && isset($bm->predbcbm)) {
+            throw new \InvalidArgumentException('BM aceita vRedBCBM ou pRedBCBM, não os dois.');
+        }
+        $this->dom->addChild($node, 'nBM', $bm->nbm ?? null, true);
+        $this->dom->addChild($node, 'vRedBCBM', $bm->vredbcbm ?? null);
+        $this->dom->addChild($node, 'pRedBCBM', $bm->predbcbm ?? null);
+    }
+
     /**
      * Grupo comExt: o leiaute NT-009 (1.02) troca vServMoeda, nDI e nRE por nFatura, vFatura, nDUIMP, nDUE e
      * nContCambio. Campo do outro leiaute é recusado para não sumir do XML sem aviso.
